@@ -1,0 +1,11 @@
+node_modules/
+dist/
+wasm/image_editor/target/
+wasm/image_editor/pkg/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+e2e/artifacts/
+.DS_Store
+*.log
