@@ -1,0 +1,156 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { PNG } from 'pngjs';
+import { expect, test, type Page } from '@playwright/test';
+
+const fixtureDirectory = path.join(process.cwd(), 'e2e', 'artifacts');
+const fixturePath = path.join(fixtureDirectory, 'sample-form.png');
+const screenshotDirectory = '/opt/cursor/artifacts';
+
+function writeSampleImage() {
+  fs.mkdirSync(fixtureDirectory, { recursive: true });
+  const width = 640;
+  const height = 480;
+  const png = new PNG({ width, height });
+  let state = 123_456_789;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+      const index = (width * y + x) << 2;
+      png.data[index] = (state >>> 16) & 255;
+      png.data[index + 1] = Math.round((x / width) * 255);
+      png.data[index + 2] = Math.round((y / height) * 255);
+      png.data[index + 3] = 255;
+    }
+  }
+  fs.writeFileSync(fixturePath, PNG.sync.write(png));
+}
+
+function readJpegSize(buffer: Buffer): { width: number; height: number } {
+  if (buffer[0] !== 0xff || buffer[1] !== 0xd8) {
+    throw new Error('Downloaded file is not a JPEG.');
+  }
+  let offset = 2;
+  while (offset + 9 < buffer.length) {
+    if (buffer[offset] !== 0xff) {
+      throw new Error('Could not read JPEG dimensions.');
+    }
+    const marker = buffer[offset + 1] ?? 0;
+    if (marker === 0xd8 || marker === 0x01) {
+      offset += 2;
+      continue;
+    }
+    if (marker === 0xd9) {
+      break;
+    }
+    const segmentLength = buffer.readUInt16BE(offset + 2);
+    const isStartOfFrame =
+      marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+    if (isStartOfFrame) {
+      return {
+        height: buffer.readUInt16BE(offset + 5),
+        width: buffer.readUInt16BE(offset + 7),
+      };
+    }
+    offset += 2 + segmentLength;
+  }
+  throw new Error('Could not read JPEG dimensions.');
+}
+
+writeSampleImage();
+fs.mkdirSync(screenshotDirectory, { recursive: true });
+
+test('hub search and category filter', async ({ page }, testInfo) => {
+  await page.goto('./');
+  await expect(page.getByRole('heading', { name: 'Kush Tools' })).toBeVisible();
+  await expect(page.getByTestId('tool-card')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'File Conversion' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Documents & PDF' })).toHaveCount(0);
+
+  await page.getByTestId('tool-search').fill('passport');
+  await expect(page.getByTestId('tool-card')).toHaveCount(1);
+  await page.getByTestId('tool-search').fill('no-such-tool');
+  await expect(page.getByTestId('empty-results')).toBeVisible();
+  await page.getByTestId('tool-search').fill('');
+  await page.getByRole('button', { name: 'Image & Photo' }).click();
+  await expect(page.getByTestId('tool-card')).toContainText('Form Image Editor');
+
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({
+    path: path.join(screenshotDirectory, `hub-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+});
+
+test('form image editor exports the preset size under the target', async ({ page }, testInfo) => {
+  await page.goto('./');
+  await page.getByTestId('tool-card').click();
+  await expect(page).toHaveURL(/#\/tool\/form-image-editor/);
+  await expect(page.getByRole('heading', { name: 'Form Image Editor' })).toBeVisible();
+  await expect(page.getByTestId('engine-status')).toHaveText('Image engine ready', { timeout: 30_000 });
+
+  await page.getByTestId('image-input').setInputFiles(fixturePath);
+  await expect(page.getByTestId('workspace-size')).toHaveText('640 × 480');
+  await page.getByTestId('preset-passport-photo').click();
+  await page.getByTestId('rotate-right').click();
+  await expect(page.getByTestId('workspace-size')).toHaveText('480 × 640');
+
+  await expect
+    .poll(async () => (await page.getByTestId('crop-box').boundingBox())?.width ?? 0)
+    .toBeGreaterThan(40);
+  const cropWidthBefore = Number(await page.getByTestId('crop-box').getAttribute('data-crop-width'));
+  await dragCropHandle(page);
+  await expect
+    .poll(async () => Number(await page.getByTestId('crop-box').getAttribute('data-crop-width')))
+    .toBeLessThan(cropWidthBefore);
+
+  await page.getByTestId('format-jpeg').click();
+  await page.getByTestId('target-20').click();
+  await expect(page.getByTestId('output-width')).toHaveText('200');
+  await expect(page.getByTestId('output-height')).toHaveText('230');
+  await expect(page.getByTestId('output-status')).toContainText('under the 20.0 KB target');
+  await expect(page.getByTestId('processing-status')).toBeHidden();
+  await expect(page.getByTestId('output-status')).not.toContainText('above the');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('download-button').click(),
+  ]);
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  const downloaded = fs.readFileSync(downloadPath as string);
+  const displayedSize = await page.getByTestId('output-file-size').innerText();
+  const displayedBytes = Number(displayedSize.match(/\(([\d,]+) bytes\)/)?.[1]?.replaceAll(',', ''));
+
+  expect(readJpegSize(downloaded)).toEqual({ width: 200, height: 230 });
+  expect(downloaded.length).toBeLessThanOrEqual(20 * 1024);
+  expect(displayedBytes).toBe(downloaded.length);
+  await expectNoHorizontalOverflow(page);
+
+  await page.screenshot({
+    path: path.join(screenshotDirectory, `editor-${testInfo.project.name}.png`),
+    fullPage: true,
+  });
+});
+
+async function expectNoHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+}
+
+async function dragCropHandle(page: Page) {
+  const handle = page.getByTestId('crop-handle-south-east');
+  await handle.scrollIntoViewIfNeeded();
+  const box = await handle.boundingBox();
+  if (!box) {
+    throw new Error('The crop handle is not visible.');
+  }
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX - 70, startY - 60, { steps: 8 });
+  await page.mouse.up();
+}
