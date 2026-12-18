@@ -64,8 +64,16 @@ test('hub search and category filter', async ({ page }, testInfo) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Kush Tools' })).toBeVisible();
   await expect(page.getByTestId('tool-card')).toHaveCount(1);
+  await expect(page.getByTestId('tool-card')).toContainText('Launch');
+  await expect(page.getByRole('link', { name: 'Launch', exact: true })).toBeVisible();
+  await expect(page.getByText('Passport & PAN Presets')).toBeVisible();
   await expect(page.getByRole('button', { name: 'File Conversion' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Documents & PDF' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Quick Presets' }).click();
+  await expect(page.getByRole('button', { name: 'Quick Presets' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('200 × 230 px, max 50 KB')).toBeVisible();
+  await page.getByRole('button', { name: 'Quick Presets' }).click();
 
   await page.getByTestId('tool-search').fill('passport');
   await expect(page.getByTestId('tool-card')).toHaveCount(1);
@@ -74,19 +82,26 @@ test('hub search and category filter', async ({ page }, testInfo) => {
   await page.getByTestId('tool-search').fill('');
   await page.getByRole('button', { name: 'Image & Photo' }).click();
   await expect(page.getByTestId('tool-card')).toContainText('Form Image Editor');
+  await page.getByRole('button', { name: 'All' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Featured tool' }).getByRole('heading', { name: 'Form Image Editor' }),
+  ).toBeVisible();
 
-  await expectNoHorizontalOverflow(page);
-  await page.screenshot({
-    path: path.join(screenshotDirectory, `hub-${testInfo.project.name}.png`),
-    fullPage: true,
-  });
+  for (const themeName of ['Light', 'Night'] as const) {
+    await chooseTheme(page, themeName);
+    await expectNoHorizontalOverflow(page);
+    await capturePage(
+      page,
+      path.join(screenshotDirectory, `hub-${themeName.toLowerCase()}-${testInfo.project.name}.png`),
+    );
+  }
 });
 
 test('form image editor exports the preset size under the target', async ({ page }, testInfo) => {
   await page.goto('./');
   await page.getByTestId('tool-card').click();
   await expect(page).toHaveURL(/#\/tool\/form-image-editor/);
-  await expect(page.getByRole('heading', { name: 'Form Image Editor' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Form Image Editor' })).toBeVisible();
   await expect(page.getByTestId('engine-status')).toHaveText('Image engine ready', { timeout: 30_000 });
 
   await page.getByTestId('image-input').setInputFiles(fixturePath);
@@ -125,13 +140,66 @@ test('form image editor exports the preset size under the target', async ({ page
   expect(readJpegSize(downloaded)).toEqual({ width: 200, height: 230 });
   expect(downloaded.length).toBeLessThanOrEqual(20 * 1024);
   expect(displayedBytes).toBe(downloaded.length);
-  await expectNoHorizontalOverflow(page);
 
-  await page.screenshot({
-    path: path.join(screenshotDirectory, `editor-${testInfo.project.name}.png`),
-    fullPage: true,
-  });
+  for (const themeName of ['Light', 'Night'] as const) {
+    await chooseTheme(page, themeName);
+    await expectNoHorizontalOverflow(page);
+    await capturePage(
+      page,
+      path.join(screenshotDirectory, `editor-${themeName.toLowerCase()}-${testInfo.project.name}.png`),
+    );
+  }
 });
+
+test('theme choice is remembered', async ({ page }) => {
+  await page.goto('./');
+  await chooseTheme(page, 'Night');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+  await expect(page.getByRole('button', { name: 'Night', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  await chooseTheme(page, 'Light');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('button', { name: 'Light', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('auto theme turns on at 6:00 PM', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 5, 15, 17, 59, 0) });
+  await page.addInitScript(() => {
+    localStorage.setItem('kush-tools-theme', 'auto');
+  });
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('button', { name: 'Auto', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.clock.fastForward(60_000);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+});
+
+test('auto theme turns off at 6:00 AM', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 5, 16, 5, 59, 0) });
+  await page.addInitScript(() => {
+    localStorage.setItem('kush-tools-theme', 'auto');
+  });
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+
+  await page.clock.fastForward(60_000);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+async function chooseTheme(page: Page, themeName: 'Light' | 'Night') {
+  await page.getByRole('button', { name: themeName, exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', themeName.toLowerCase());
+}
+
+async function capturePage(page: Page, filePath: string) {
+  await page.addStyleTag({
+    content: '.site-header { position: static !important; }',
+  });
+  await page.screenshot({ path: filePath, fullPage: true });
+}
 
 async function expectNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(

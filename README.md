@@ -2,7 +2,9 @@
 
 **Live site:** [https://abhi1kush.github.io/kush-tools/](https://abhi1kush.github.io/kush-tools/)
 
-Kush Tools is a privacy-first toolbox that runs entirely in the browser. Files are processed on your device and are never uploaded. The home page is a small hub: search by name, description, or keyword, filter with category pills, and open a tool. Each tool has a direct link (`#/tool/<id>`) so reloads and GitHub Pages subpath hosting keep working.
+Kush Tools is a privacy-first toolbox that runs entirely in the browser. Files are processed on your device and are never uploaded. The home page is a streaming-style hub: a sticky header with search and category links, a featured hero, and horizontal shelves of widescreen tool posters. Choose **Launch** to open a tool. Each tool has a direct link (`#/tool/<id>`) so reloads and GitHub Pages subpath hosting keep working.
+
+Auto theme follows your local clock: light from 6:00 AM to 6:00 PM, and night from 6:00 PM to 6:00 AM. The header switcher also offers Light and Night, and the choice is remembered in this browser. An open tab checks the clock about once a minute.
 
 ## Current tools
 
@@ -62,13 +64,14 @@ Run `npm run build` before `npm run test:e2e`. End-to-end tests need the Playwri
    - `icon` — an icon name the hub already knows how to draw
    - `keywords` — extra search words
    - `loadComponent` — `() => import('./<tool-id>/<Component>')`
-3. Open `#/tool/<tool-id>`. The hub card, search, and category pill pick the tool up from the registry. Only registered tools are shown.
+   - `featured`, `tagline`, `highlights`, `accentColor`, and `thumbnail` — optional. A featured tool fills the hero. `tagline` is the one-line pitch, `highlights` are the hero chips, and `thumbnail` picks built-in artwork such as `form-studio`.
+3. Open `#/tool/<tool-id>`. The hero, poster, search, and category link pick the tool up from the registry. Only registered tools are shown.
 
 ## Add a category
 
 1. Add an object to `toolCategories` in `src/tools/categories.ts` with an `id`, `name`, and `description`.
 2. Set a tool's `categoryId` to that `id`.
-3. The category pill appears on the hub once at least one registered tool uses it. A category with no tools stays in the list for later and is not shown as an empty filter.
+3. The category link appears in the header once at least one registered tool uses it. A category with no tools stays in the list for later and is not shown as an empty filter.
 
 ## GitHub Pages
 

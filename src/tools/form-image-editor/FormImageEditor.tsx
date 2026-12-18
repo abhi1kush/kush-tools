@@ -525,6 +525,7 @@ export default function FormImageEditor() {
   return (
     <article className="editor">
       <header className="editor-lead">
+        <p className="editor-kicker">Image & Photo</p>
         <h1>Form Image Editor</h1>
         <p>
           Prepare passport photos, signatures, and PAN card images. Crop, rotate, resize, and
