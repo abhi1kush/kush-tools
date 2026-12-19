@@ -7,9 +7,25 @@
       name="description"
       content="Kush Tools is a private, browser-based toolbox. Crop and compress form photos on your device."
     />
-    <meta name="theme-color" content="#f4f0e8" />
+    <meta name="theme-color" content="#f5f7f6" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Kush Tools</title>
+    <script>
+      (function () {
+        var preference = 'auto';
+        try {
+          var stored = localStorage.getItem('kush-tools-theme');
+          if (stored === 'light' || stored === 'night' || stored === 'auto') preference = stored;
+        } catch (error) {}
+        var hour = new Date().getHours();
+        var night = hour >= 18 || hour < 6;
+        var theme = preference === 'auto' ? (night ? 'night' : 'light') : preference;
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme === 'night' ? 'dark' : 'light';
+        var themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) themeColor.setAttribute('content', theme === 'night' ? '#171b21' : '#f5f7f6');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

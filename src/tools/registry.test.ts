@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { getCategoryById } from './categories';
-import { categoriesInUse, filterTools, getToolById, getToolsByCategory } from './registry';
+import {
+  categoriesInUse,
+  filterTools,
+  getFeaturedTool,
+  getToolById,
+  getToolsByCategory,
+} from './registry';
 
 describe('tool registry', () => {
   it('finds the form image editor and its category', () => {
@@ -23,8 +29,25 @@ describe('tool registry', () => {
     expect(filterTools('passport', null).map((tool) => tool.id)).toEqual(['form-image-editor']);
     expect(filterTools('PAN', 'image-photo')).toHaveLength(1);
     expect(filterTools('signature', null)).toHaveLength(1);
+    expect(filterTools('webassembly', null)).toHaveLength(1);
     expect(filterTools('no-such-tool', null)).toEqual([]);
     expect(filterTools('passport', 'file-conversion')).toEqual([]);
     expect(filterTools('  ', null)).toHaveLength(1);
+  });
+
+  it('features the form image editor for the hub hero', () => {
+    const featured = getFeaturedTool();
+    expect(featured?.id).toBe('form-image-editor');
+    expect(featured?.tagline).toMatch(/passport/i);
+    expect(featured?.highlights).toEqual(
+      expect.arrayContaining([
+        'Passport & PAN Presets',
+        'Target KB Compression',
+        'Rust WebAssembly',
+        '100% On-Device',
+      ]),
+    );
+    expect(featured?.thumbnail).toBe('form-studio');
+    expect(featured?.accentColor).toBe('#2f6f68');
   });
 });

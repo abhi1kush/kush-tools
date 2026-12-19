@@ -22,12 +22,26 @@ export const tools: ToolDefinition[] = [
       'dpi',
       'form',
     ],
+    featured: true,
+    tagline: 'Crop, resize, and compress passport, signature, and PAN photos on your device.',
+    highlights: [
+      'Passport & PAN Presets',
+      'Target KB Compression',
+      'Rust WebAssembly',
+      '100% On-Device',
+    ],
+    accentColor: '#2f6f68',
+    thumbnail: 'form-studio',
     loadComponent: () => import('./form-image-editor/FormImageEditor'),
   },
 ];
 
 export function getToolById(toolId: string): ToolDefinition | undefined {
   return tools.find((tool) => tool.id === toolId);
+}
+
+export function getFeaturedTool(): ToolDefinition | undefined {
+  return tools.find((tool) => tool.featured) ?? tools[0];
 }
 
 export function getToolsByCategory(categoryId: string): ToolDefinition[] {
@@ -49,7 +63,14 @@ export function filterTools(query: string, categoryId: string | null): ToolDefin
       return true;
     }
     const categoryName = getCategoryById(tool.categoryId)?.name ?? '';
-    const searchableText = [tool.name, tool.description, categoryName, ...tool.keywords]
+    const searchableText = [
+      tool.name,
+      tool.description,
+      tool.tagline ?? '',
+      categoryName,
+      ...(tool.highlights ?? []),
+      ...tool.keywords,
+    ]
       .join(' ')
       .toLowerCase();
     return searchableText.includes(normalizedQuery);
