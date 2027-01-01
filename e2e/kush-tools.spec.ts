@@ -1,10 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { expect, test, type Page } from '@playwright/test';
 
 const fixtureDirectory = path.join(process.cwd(), 'e2e', 'artifacts');
 const fixturePath = path.join(fixtureDirectory, 'sample-form.png');
+const pdfFixturePaths = {
+  first: path.join(fixtureDirectory, 'pdf-page-first.png'),
+  second: path.join(fixtureDirectory, 'pdf-page-second.png'),
+  third: path.join(fixtureDirectory, 'pdf-page-third.png'),
+};
 const screenshotDirectory = '/opt/cursor/artifacts';
 
 function writeSampleImage() {
@@ -24,6 +30,17 @@ function writeSampleImage() {
     }
   }
   fs.writeFileSync(fixturePath, PNG.sync.write(png));
+}
+
+function writeSolidPng(filePath: string, width: number, height: number, red: number, green: number, blue: number) {
+  const png = new PNG({ width, height });
+  for (let index = 0; index < png.data.length; index += 4) {
+    png.data[index] = red;
+    png.data[index + 1] = green;
+    png.data[index + 2] = blue;
+    png.data[index + 3] = 255;
+  }
+  fs.writeFileSync(filePath, PNG.sync.write(png));
 }
 
 function readJpegSize(buffer: Buffer): { width: number; height: number } {
@@ -58,17 +75,21 @@ function readJpegSize(buffer: Buffer): { width: number; height: number } {
 }
 
 writeSampleImage();
+writeSolidPng(pdfFixturePaths.first, 120, 80, 196, 72, 72);
+writeSolidPng(pdfFixturePaths.second, 90, 140, 64, 148, 96);
+writeSolidPng(pdfFixturePaths.third, 70, 70, 64, 104, 176);
 fs.mkdirSync(screenshotDirectory, { recursive: true });
 
 test('hub search and category filter', async ({ page }, testInfo) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Kush Tools' })).toBeVisible();
-  await expect(page.getByTestId('tool-card')).toHaveCount(1);
-  await expect(page.getByTestId('tool-card')).toContainText('Launch');
+  await expect(page.getByTestId('tool-card')).toHaveCount(2);
+  await expect(page.getByTestId('tool-card').first()).toContainText('Launch');
   await expect(page.getByRole('link', { name: 'Launch', exact: true })).toBeVisible();
   await expect(page.getByText('Passport & PAN Presets')).toBeVisible();
   await expect(page.getByRole('button', { name: 'File Conversion' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Documents & PDF' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Documents & PDF' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Images to PDF' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Quick Presets' }).click();
   await expect(page.getByRole('button', { name: 'Quick Presets' })).toHaveAttribute('aria-expanded', 'true');
@@ -82,6 +103,8 @@ test('hub search and category filter', async ({ page }, testInfo) => {
   await page.getByTestId('tool-search').fill('');
   await page.getByRole('button', { name: 'Image & Photo' }).click();
   await expect(page.getByTestId('tool-card')).toContainText('Form Image Editor');
+  await page.getByRole('button', { name: 'Documents & PDF' }).click();
+  await expect(page.getByTestId('tool-card')).toContainText('Images to PDF');
   await page.getByRole('button', { name: 'All' }).click();
   await expect(
     page.getByRole('region', { name: 'Featured tool' }).getByRole('heading', { name: 'Form Image Editor' }),
@@ -99,7 +122,7 @@ test('hub search and category filter', async ({ page }, testInfo) => {
 
 test('form image editor exports the preset size under the target', async ({ page }, testInfo) => {
   await page.goto('./');
-  await page.getByTestId('tool-card').click();
+  await page.getByTestId('tool-card').filter({ hasText: 'Form Image Editor' }).click();
   await expect(page).toHaveURL(/#\/tool\/form-image-editor/);
   await expect(page.getByRole('heading', { level: 1, name: 'Form Image Editor' })).toBeVisible();
   await expect(page.getByTestId('engine-status')).toHaveText('Image engine ready', { timeout: 30_000 });
@@ -147,6 +170,63 @@ test('form image editor exports the preset size under the target', async ({ page
     await capturePage(
       page,
       path.join(screenshotDirectory, `editor-${themeName.toLowerCase()}-${testInfo.project.name}.png`),
+    );
+  }
+});
+
+test('images to PDF reorders pages and downloads a matching PDF', async ({ page }, testInfo) => {
+  await page.goto('./#/tool/images-to-pdf');
+  await expect(page.getByRole('heading', { level: 1, name: 'Images to PDF' })).toBeVisible();
+  await expect(page.getByTestId('pdf-empty-state')).toBeVisible();
+
+  await page.getByTestId('pdf-image-input').setInputFiles([pdfFixturePaths.first, pdfFixturePaths.second]);
+  await expect(page.getByTestId('pdf-image-card')).toHaveCount(2);
+  await page.getByTestId('pdf-image-input').setInputFiles(pdfFixturePaths.third);
+  await expect(page.getByTestId('pdf-image-card')).toHaveCount(3);
+  await expect(page.getByTestId('pdf-image-card').nth(0)).toHaveAttribute('data-file-name', 'pdf-page-first.png');
+  await expect(page.getByTestId('pdf-image-card').nth(1)).toHaveAttribute('data-file-name', 'pdf-page-second.png');
+  await expect(page.getByTestId('pdf-image-card').nth(2)).toHaveAttribute('data-file-name', 'pdf-page-third.png');
+
+  await page.getByTestId('pdf-move-later-0').click();
+  await expect(page.getByTestId('pdf-image-card').nth(0)).toHaveAttribute('data-file-name', 'pdf-page-second.png');
+  await expect(page.getByTestId('pdf-image-card').nth(1)).toHaveAttribute('data-file-name', 'pdf-page-first.png');
+
+  if (testInfo.project.name === 'mobile') {
+    await dragCardWithTouch(page, 'pdf-page-third.png', 'pdf-page-second.png');
+  } else {
+    await dragCardWithMouse(page, 'pdf-page-third.png', 'pdf-page-second.png');
+  }
+  await expect(page.getByTestId('pdf-image-card').nth(0)).toHaveAttribute('data-file-name', 'pdf-page-third.png');
+  await expect(page.getByTestId('pdf-image-card').nth(1)).toHaveAttribute('data-file-name', 'pdf-page-second.png');
+  await expect(page.getByTestId('pdf-image-card').nth(2)).toHaveAttribute('data-file-name', 'pdf-page-first.png');
+
+  await page.getByRole('button', { name: 'Remove pdf-page-second.png' }).click();
+  await expect(page.getByTestId('pdf-image-card')).toHaveCount(2);
+  await expect(page.getByTestId('pdf-image-card').nth(0)).toHaveAttribute('data-file-name', 'pdf-page-third.png');
+  await expect(page.getByTestId('pdf-image-card').nth(1)).toHaveAttribute('data-file-name', 'pdf-page-first.png');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('pdf-download-button').click(),
+  ]);
+  const downloadPath = await download.path();
+  expect(downloadPath).toBeTruthy();
+  const downloaded = fs.readFileSync(downloadPath as string);
+  expect(downloaded.subarray(0, 4).toString()).toBe('%PDF');
+  const pdfDocument = await PDFDocument.load(downloaded);
+  const pages = pdfDocument.getPages();
+  expect(pages).toHaveLength(2);
+  expect(pages[0]?.getWidth()).toBeCloseTo(52.5, 1);
+  expect(pages[0]?.getHeight()).toBeCloseTo(52.5, 1);
+  expect(pages[1]?.getWidth()).toBeCloseTo(90, 1);
+  expect(pages[1]?.getHeight()).toBeCloseTo(60, 1);
+
+  for (const themeName of ['Light', 'Night'] as const) {
+    await chooseTheme(page, themeName);
+    await expectNoHorizontalOverflow(page);
+    await capturePage(
+      page,
+      path.join(screenshotDirectory, `images-to-pdf-${themeName.toLowerCase()}-${testInfo.project.name}.png`),
     );
   }
 });
@@ -206,6 +286,58 @@ async function expectNoHorizontalOverflow(page: Page) {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(1);
+}
+
+async function dragCardWithMouse(page: Page, fromFileName: string, toFileName: string) {
+  const fromHandle = page.locator(`[data-file-name="${fromFileName}"] .pdf-drag-handle`);
+  const toCard = page.locator(`[data-file-name="${toFileName}"]`);
+  await fromHandle.scrollIntoViewIfNeeded();
+  const fromBox = await fromHandle.boundingBox();
+  const toBox = await toCard.boundingBox();
+  if (!fromBox || !toBox) {
+    throw new Error('The PDF cards are not visible for mouse dragging.');
+  }
+  await page.mouse.move(fromBox.x + fromBox.width / 2, fromBox.y + fromBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(toBox.x + toBox.width / 2, toBox.y + toBox.height / 2, { steps: 12 });
+  await page.mouse.up();
+}
+
+async function dragCardWithTouch(page: Page, fromFileName: string, toFileName: string) {
+  const fromHandle = page.locator(`[data-file-name="${fromFileName}"] .pdf-drag-handle`);
+  const toCard = page.locator(`[data-file-name="${toFileName}"]`);
+  await fromHandle.scrollIntoViewIfNeeded();
+  const fromBox = await fromHandle.boundingBox();
+  const toBox = await toCard.boundingBox();
+  if (!fromBox || !toBox) {
+    throw new Error('The PDF cards are not visible for touch dragging.');
+  }
+  const startX = fromBox.x + fromBox.width / 2;
+  const startY = fromBox.y + fromBox.height / 2;
+  const endX = toBox.x + toBox.width / 2;
+  const endY = toBox.y + toBox.height / 2;
+  const session = await page.context().newCDPSession(page);
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: startX, y: startY }],
+  });
+  const steps = 10;
+  for (let step = 1; step <= steps; step += 1) {
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [
+        {
+          x: startX + ((endX - startX) * step) / steps,
+          y: startY + ((endY - startY) * step) / steps,
+        },
+      ],
+    });
+  }
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  await session.detach();
 }
 
 async function dragCropHandle(page: Page) {

@@ -6,9 +6,9 @@ export type ToolCategory = {
   description: string;
 };
 
-export type ToolIconName = 'image';
+export type ToolIconName = 'image' | 'pdf';
 
-export type ToolThumbnail = 'form-studio';
+export type ToolThumbnail = 'form-studio' | 'pdf-pages';
 
 export type ToolDefinition = {
   id: string;

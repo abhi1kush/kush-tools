@@ -10,5 +10,20 @@ export function ToolIcon({ name }: { name: ToolIconName }) {
       </svg>
     );
   }
+  if (name === 'pdf') {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M7 3.8h7.2L19 8.6V20.2H7z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M14.1 3.8V8.6H19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M9.2 13.2h5.6M9.2 16.2h4.1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
   return null;
 }
