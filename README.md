@@ -11,8 +11,11 @@ Auto theme follows your local clock: light from 6:00 AM to 6:00 PM, and night fr
 | Tool | Category | What it does |
 | --- | --- | --- |
 | [Form Image Editor](https://abhi1kush.github.io/kush-tools/#/tool/form-image-editor) | Image & Photo | Crop, rotate, flip, resize, and compress photos and signatures for Indian government and application forms. Presets cover passport photos, signatures, and PAN card images. |
+| [Images to PDF](https://abhi1kush.github.io/kush-tools/#/tool/images-to-pdf) | Documents & PDF | Upload JPEG, PNG, or WebP images, reorder them, and download one PDF with a page for each image. |
 
-Image & Photo is the category in use today. File Conversion and Documents & PDF are defined for later tools and stay hidden until one is registered.
+Image & Photo and Documents & PDF are in use. File Conversion is defined for later tools and stays hidden until one is registered.
+
+Images to PDF is 100% client-side. Photos are decoded in the browser, including phone EXIF orientation, then written into a PDF with the maintained `@cantoo/pdf-lib` library. Each page can fit the image or use A4 with the image centered.
 
 The Form Image Editor is 100% client-side. JPEG, PNG, and WebP decoding, cropping, rotation, flipping, Lanczos3 resizing, brightness, contrast, grayscale, background fill, and encoding all run in a Rust crate compiled to WebAssembly. JPEG and WebP use a binary search over encoder quality to land under an optional file-size limit. PNG stays lossless, and the editor says so when a size target cannot be met.
 
@@ -20,7 +23,8 @@ The Form Image Editor is 100% client-side. JPEG, PNG, and WebP decoding, croppin
 
 - **UI:** React, TypeScript, and Vite. The hub is a registry of lazy-loaded tools with hash routing, so the site can live at `/kush-tools/` on GitHub Pages.
 - **Image processing:** Rust (`wasm/image_editor`) with `wasm-bindgen` and the `image` crate, plus `image-webp` for lossy WebP. `wasm-pack --target web` produces the package the editor loads.
-- **Where it runs:** the WebAssembly module loads only when you open the Form Image Editor, inside a web worker, so heavy encodes do not freeze the page.
+- **PDF creation:** `@cantoo/pdf-lib`, the maintained fork of pdf-lib, builds the Images to PDF download in the browser.
+- **Where it runs:** the WebAssembly module loads only when you open the Form Image Editor, inside a web worker, so heavy encodes do not freeze the page. PDF creation stays in JavaScript because page assembly does not need the image-processing crate.
 
 ## Local development
 
@@ -45,7 +49,7 @@ The dev server uses the GitHub Pages base path: [http://localhost:5173/kush-tool
 Other checks:
 
 ```bash
-npm test          # Vitest: registry, categories, DPI math, crop geometry
+npm test          # Vitest: registry, categories, DPI math, crop geometry, PDF order
 npm run typecheck # TypeScript; run npm run wasm first
 npm run build     # wasm-pack, typecheck, and the production bundle
 npm run preview   # serve dist/ at http://localhost:4173/kush-tools/

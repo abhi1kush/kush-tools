@@ -34,6 +34,31 @@ export const tools: ToolDefinition[] = [
     thumbnail: 'form-studio',
     loadComponent: () => import('./form-image-editor/FormImageEditor'),
   },
+  {
+    id: 'images-to-pdf',
+    name: 'Images to PDF',
+    description:
+      'Upload photos, arrange the page order, and download one PDF. Processing stays on your device.',
+    categoryId: 'documents-pdf',
+    icon: 'pdf',
+    keywords: [
+      'pdf',
+      'images',
+      'photos',
+      'jpeg',
+      'png',
+      'webp',
+      'merge',
+      'combine',
+      'convert',
+      'document',
+    ],
+    tagline: 'Turn several photos into one PDF, with the page order you choose.',
+    highlights: ['Multiple Images', 'Drag to Reorder', 'A4 or Fit Page', '100% On-Device'],
+    accentColor: '#3d6d86',
+    thumbnail: 'pdf-pages',
+    loadComponent: () => import('./images-to-pdf/ImagesToPdf'),
+  },
 ];
 
 export function getToolById(toolId: string): ToolDefinition | undefined {

@@ -1166,6 +1166,111 @@ button[aria-pressed='true'],
   }
 }
 
+.pdf-tool-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.8fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.pdf-image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 0.75rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pdf-image-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  background: var(--muted-background);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+}
+
+.pdf-image-card.dragging {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pdf-image-preview {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--stage-background);
+  aspect-ratio: 4 / 3;
+}
+
+.pdf-image-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.pdf-order-badge {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  z-index: 1;
+  min-width: 1.7rem;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  background: var(--accent-button-background);
+  color: var(--accent-button-text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pdf-drag-handle {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  touch-action: none;
+  user-select: none;
+  background: color-mix(in srgb, var(--card-background) 92%, transparent);
+}
+
+.pdf-image-name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--secondary-text);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.pdf-card-actions button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.pdf-card-actions button:last-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .pdf-tool-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
   .frame,
   .page {
@@ -1175,5 +1280,9 @@ button[aria-pressed='true'],
   .field-grid,
   .output-stats {
     grid-template-columns: 1fr;
+  }
+
+  .pdf-image-grid {
+    grid-template-columns: 1fr 1fr;
   }
 }
